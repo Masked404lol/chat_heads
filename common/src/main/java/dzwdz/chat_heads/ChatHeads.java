@@ -19,6 +19,7 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.PlayerChatMessage;
+import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -154,6 +155,10 @@ public class ChatHeads {
         if (ChatHeads.serverDisabledChatHeads)
             return originalMessage;
 
+        // playerInfo == null means it's not a signed player chat message
+        if (playerInfo == null && shouldHideForInvisibility(originalMessage))
+            return originalMessage;
+
         boolean forceHeuristic = isShowcaseItemMessage(originalMessage);
 
         if (ChatHeads.CONFIG.senderDetection() == HEURISTIC_ONLY || forceHeuristic) {
@@ -185,6 +190,42 @@ public class ChatHeads {
         } else {
             return decoratedMessage;
         }
+    }
+
+    private static boolean shouldHideForInvisibility(Component message) {
+        // InvisKill-style plugins obfuscate the invisible killer's name
+        if (hasObfuscatedText(message))
+            return true;
+
+        // only check invisibility on death messages, so other system messages keep their heads
+        if (!(message.getContents() instanceof TranslatableContents contents)
+                || !contents.getKey().startsWith("death."))
+            return false;
+
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null)
+            return false;
+
+        String text = FORMAT_REGEX.matcher(message.getString()).replaceAll("");
+
+        return level.players().stream()
+                .anyMatch(player -> player.isInvisible()
+                        && containsName(text, player.getGameProfile().name()));
+    }
+
+    private static boolean hasObfuscatedText(Component message) {
+        return message.visit((style, text) ->
+                        style.isObfuscated() || text.contains("§k")
+                                ? Optional.of(true)
+                                : Optional.<Boolean>empty(),
+                Style.EMPTY
+        ).isPresent();
+    }
+
+    private static boolean containsName(String text, String name) {
+        return Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])")
+                .matcher(text)
+                .find();
     }
 
     /**
