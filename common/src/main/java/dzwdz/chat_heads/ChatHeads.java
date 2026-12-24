@@ -170,7 +170,11 @@ public class ChatHeads {
             } else {
                 // no PlayerInfo/UUID, message is either not from a player or the server didn't wanna tell
 
-                if (ChatHeads.CONFIG.senderDetection() == UUID_ONLY || ChatHeads.serverSentUuid && ChatHeads.CONFIG.smartHeuristics()) {
+                boolean isDeathMessage = originalMessage.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().startsWith("death.");
+
+                if (ChatHeads.CONFIG.senderDetection() == UUID_ONLY
+                        || ChatHeads.serverSentUuid && ChatHeads.CONFIG.smartHeuristics() && !isDeathMessage) {
                     return originalMessage;
                 }
             }
